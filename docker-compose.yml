@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    container_name: fish-postgis
+    environment:
+      POSTGRES_DB: fish_ai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Danil228
+    ports:
+      - "5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fish_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+    container_name: fish-backend
+    environment:
+      DATABASE_URL: postgresql://postgres:Danil228@db:5432/fish_ai
+      APP_PORT: 8010
+      ANALYSIS_PROVIDER: rules
+      SYNC_WORKERS: 2
+      SYNC_QUEUE_SIZE: 100
+      SYNC_TARGET_PARALLELISM: 4
+    ports:
+      - "8010:8010"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
